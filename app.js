@@ -309,22 +309,119 @@
   $("create-room")?.addEventListener("click", () => setStatus("Online multiplayer is not configured yet."));
   $("join-room")?.addEventListener("click", () => setStatus("Online multiplayer is not configured yet."));
 
-  $("auth-open")?.addEventListener("click", () => $("auth-modal")?.classList.remove("hidden"));
-  $("auth-close")?.addEventListener("click", () => $("auth-modal")?.classList.add("hidden"));
+   let creatingAccount = false;
+
+  function updateAccountUI(user) {
+    const username = user?.user_metadata?.username || user?.email?.split("@")[0] || "Guest player";
+
+    $("account-label").textContent = user ? username : "Guest player";
+    $("profile-name").textContent = username;
+    $("profile-email").textContent = user?.email || "Sign in to connect your account.";
+
+    $("auth-open")?.classList.toggle("hidden", !!user);
+    $("signout")?.classList.toggle("hidden", !user);
+  }
+
+  $("auth-open")?.addEventListener("click", () => {
+    creatingAccount = false;
+    $("auth-title").textContent = "Sign in";
+    $("auth-submit").textContent = "Sign in";
+    $("auth-switch").textContent = "Create an account";
+    $("username-label")?.classList.add("hidden");
+    $("auth-username")?.classList.add("hidden");
+    $("auth-message").textContent = "";
+    $("auth-modal")?.classList.remove("hidden");
+  });
+
+  $("auth-close")?.addEventListener("click", () => {
+    $("auth-modal")?.classList.add("hidden");
+  });
+
   $("auth-switch")?.addEventListener("click", () => {
-    const title = $("auth-title");
-    const isSignIn = title.textContent === "Sign in";
-    title.textContent = isSignIn ? "Create an account" : "Sign in";
-    $("auth-submit").textContent = isSignIn ? "Create account" : "Sign in";
-    $("auth-switch").textContent = isSignIn ? "Already have an account? Sign in" : "Create an account";
-    $("username-label")?.classList.toggle("hidden", !isSignIn);
-    $("auth-username")?.classList.toggle("hidden", !isSignIn);
+    creatingAccount = !creatingAccount;
+
+    $("auth-title").textContent = creatingAccount ? "Create an account" : "Sign in";
+    $("auth-submit").textContent = creatingAccount ? "Create account" : "Sign in";
+    $("auth-switch").textContent = creatingAccount
+      ? "Already have an account? Sign in"
+      : "Create an account";
+
+    $("username-label")?.classList.toggle("hidden", !creatingAccount);
+    $("auth-username")?.classList.toggle("hidden", !creatingAccount);
+    $("auth-username").required = creatingAccount;
+    $("auth-password").autocomplete = creatingAccount ? "new-password" : "current-password";
+    $("auth-message").textContent = "";
   });
-  $("auth-form")?.addEventListener("submit", (event) => {
+
+  $("auth-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    $("auth-message").textContent = "Account sign-in is not connected yet. Add your Supabase project settings to enable accounts.";
+
+    const client = window.chessSupabase;
+    const email = $("auth-email").value.trim();
+    const password = $("auth-password").value;
+    const username = $("auth-username").value.trim();
+
+    if (!client) {
+      $("auth-message").textContent = "Supabase could not load. Check your configuration file.";
+      return;
+    }
+
+    $("auth-submit").disabled = true;
+    $("auth-message").textContent = "Please wait...";
+
+    try {
+      let result;
+
+      if (creatingAccount) {
+        if (username.length < 3) {
+          $("auth-message").textContent = "Username must be at least 3 characters.";
+          return;
+        }
+
+        result = await client.auth.signUp({
+          email,
+          password,
+          options: { data: { username } }
+        });
+      } else {
+        result = await client.auth.signInWithPassword({ email, password });
+      }
+
+      if (result.error) {
+        $("auth-message").textContent = result.error.message;
+      } else if (creatingAccount && !result.data.session) {
+        $("auth-message").textContent = "Account created! Check your email for the confirmation link.";
+      } else {
+        updateAccountUI(result.data.user);
+        $("auth-message").textContent = "Signed in successfully!";
+        $("auth-modal")?.classList.add("hidden");
+        setStatus("Your account is connected.");
+      }
+    } catch (error) {
+      $("auth-message").textContent = "Something went wrong. Please try again.";
+    } finally {
+      $("auth-submit").disabled = false;
+    }
   });
-  $("signout")?.addEventListener("click", () => setStatus("No account is currently connected."));
+
+  $("signout")?.addEventListener("click", async () => {
+    const { error } = await window.chessSupabase.auth.signOut();
+
+    if (error) {
+      setStatus(error.message);
+    } else {
+      updateAccountUI(null);
+      setStatus("You have signed out.");
+    }
+  });
+
+  window.chessSupabase.auth.getSession().then(({ data, error }) => {
+    if (!error) updateAccountUI(data.session?.user || null);
+  });
+
+  window.chessSupabase.auth.onAuthStateChange((_event, session) => {
+    updateAccountUI(session?.user || null);
+  });
   $("reset-stats")?.addEventListener("click", () => {
     stats = { games: 0, wins: 0, draws: 0, streak: 0, losses: 0 };
     saveStats();
