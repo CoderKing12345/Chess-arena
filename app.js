@@ -116,7 +116,7 @@
         }
         if (selected === name) square.classList.add("selected");
         if (legalTargets.includes(name)) square.classList.add("legal-target");
-        if (game.isCheck() && piece?.type === "k" && piece.color === game.turn()) square.classList.add("in-check");
+        if (game.inCheck() && piece?.type === "k" && piece.color === game.turn()) square.classList.add("in-check");
         square.addEventListener("click", () => onSquareClick(name));
         board.appendChild(square);
       }
