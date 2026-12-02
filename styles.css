@@ -362,20 +362,11 @@ footer a {
 }
 
 .piece img {
-  display: block !important;
-  width: 94% !important;
-  height: 94% !important;
-  max-width: 94%;
-  max-height: 94%;
+  width: 76% !important;
+  height: 76% !important;
+  max-width: 76%;
+  max-height: 76%;
   object-fit: contain;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-/* Mobile board */
-@media (max-width: 650px) {
-  .piece img {
-    width: 91% !important;
-    height: 91% !important;
-  }
+  display: block;
+  margin: auto;
 }
