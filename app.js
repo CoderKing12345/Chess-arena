@@ -120,7 +120,8 @@
   p: "pawn"
 };
 
-span.innerHTML = `<img src="pieces/${piece.color === "w" ? "white" : "black"}-${pieceNames[piece.type]}.svg" alt="${piece.type}">`;
+const pieceCode = piece.color + piece.type.toUpperCase();
+span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/cburnett/${pieceCode}.svg" alt="${piece.type}">`;
           square.appendChild(span);
         }
         if (selected === name) square.classList.add("selected");
