@@ -255,3 +255,98 @@ footer a {
     gap: 12px;
   }
 }
+
+/* EXACT REFERENCE-STYLE CHESSBOARD */
+
+:root {
+  --light-square: #eef0d5;
+  --dark-square: #78965a;
+}
+
+/* Board */
+.board-panel {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 18px;
+}
+
+.board-wrap {
+  max-width: 740px;
+}
+
+.chessboard {
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 2px 8px #0003;
+  overflow: hidden;
+}
+
+/* Green and cream squares */
+.square {
+  background-image: none !important;
+  font-family: "DejaVu Sans", "Segoe UI Symbol", "Arial Unicode MS", serif;
+  font-size: clamp(30px, 5.5vw, 58px);
+  line-height: 1;
+}
+
+.square.light {
+  background: #eef0d5 !important;
+}
+
+.square.dark {
+  background: #78965a !important;
+}
+
+.square.selected {
+  background: #c7d66b !important;
+}
+
+/* Chess pieces */
+.piece {
+  display: inline-block;
+  font-family: "DejaVu Sans", "Segoe UI Symbol", "Arial Unicode MS", serif;
+  font-size: 1em;
+  line-height: 1;
+  transform: translateY(-1px);
+  user-select: none;
+}
+
+.white-piece {
+  color: #e7e7e2;
+  -webkit-text-stroke: .7px #777d73;
+  text-shadow: 0 1px 1px #4d5547, 0 2px 2px #0005;
+  filter: drop-shadow(0 1px 1px #0004);
+}
+
+.black-piece {
+  color: #4c514b;
+  -webkit-text-stroke: .55px #252a25;
+  text-shadow: 0 1px 1px #d8ddc9;
+  filter: none;
+}
+
+/* Legal moves and check */
+.square.legal-target::after {
+  content: "";
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: #263a2c55;
+}
+
+.square.in-check {
+  background: #d66b58 !important;
+}
+
+/* Mobile sizing */
+@media (max-width: 650px) {
+  .board-panel {
+    padding: 8px;
+  }
+
+  .square {
+    font-size: clamp(29px, 9vw, 47px);
+  }
+}
