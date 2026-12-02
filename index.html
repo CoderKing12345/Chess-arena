@@ -123,6 +123,16 @@
       <p class="eyebrow">WELCOME TO THE ARENA</p><h2 id="auth-title">Sign in</h2><p class="muted" id="auth-description">Sign in to use your player account.</p>
       <form id="auth-form"><label>Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com"><label>Password</label><input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
       <p id="auth-message" class="status-message"></p><button id="auth-switch" class="text-button">Create an account</button>
+      <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
+
+<div id="recovery-panel" class="hidden">
+  <p class="muted">Enter your email. We'll send you a 7-digit recovery code.</p>
+  <input id="recovery-email" type="email" placeholder="Your account email">
+  <button id="send-recovery-code" class="button button-primary full-width" type="button">Send code</button>
+  <input id="recovery-code" type="text" inputmode="numeric" maxlength="7" placeholder="7-digit code">
+  <input id="recovery-new-password" type="password" minlength="6" placeholder="New password">
+  <button id="verify-recovery-code" class="button button-primary full-width" type="button">Verify code & reset password</button>
+</div>
     </div>
   </div>
   <div id="result-modal" class="modal hidden"><div class="modal-card result-card"><div class="result-icon">♛</div><p class="eyebrow">GAME COMPLETE</p><h2 id="result-title">Game over</h2><p id="result-description" class="muted"></p><button id="result-new-game" class="button button-primary full-width">Play again</button></div></div>
