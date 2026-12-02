@@ -138,11 +138,42 @@
 </div>
 <div id="recovery-panel" class="hidden">
   <p class="muted">Enter your email. We'll send you a 7-digit recovery code.</p>
-  <input id="recovery-email" type="email" placeholder="Your account email">
-  <button id="send-recovery-code" class="button button-primary full-width" type="button">Send code</button>
-  <input id="recovery-code" type="text" inputmode="numeric" maxlength="7" placeholder="7-digit code">
-  <input id="recovery-new-password" type="password" minlength="6" placeholder="New password">
-  <button id="verify-recovery-code" class="button button-primary full-width" type="button">Verify code & reset password</button>
+
+  <input id="recovery-email" type="email" autocomplete="email" placeholder="Your account email">
+
+  <button id="send-recovery-code" class="button button-primary full-width" type="button">
+    Send code
+  </button>
+
+  <div id="recovery-code-step" class="recovery-step hidden">
+    <label for="recovery-code">Verification code</label>
+    <input id="recovery-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="7-digit code">
+
+    <button id="verify-recovery-code" class="button button-primary full-width" type="button">
+      Verify code
+    </button>
+  </div>
+
+  <div id="recovery-password-step" class="recovery-step hidden">
+    <p class="muted">Code verified! Choose your new password.</p>
+
+    <label for="recovery-new-password">New password</label>
+    <div class="password-field">
+      <input id="recovery-new-password" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+      <button class="password-toggle" type="button" data-toggle-password="recovery-new-password">Show</button>
+    </div>
+
+    <label for="recovery-confirm-password">Confirm new password</label>
+    <div class="password-field">
+      <input id="recovery-confirm-password" type="password" minlength="6" autocomplete="new-password" placeholder="Enter it again">
+      <button class="password-toggle" type="button" data-toggle-password="recovery-confirm-password">Show</button>
+    </div>
+
+    <button id="save-new-password" class="button button-primary full-width" type="button">
+      Save new password
+    </button>
+  </div>
+</div>
 </div>
     </div>
   </div>
