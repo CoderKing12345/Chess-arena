@@ -311,6 +311,74 @@
 
    let creatingAccount = false;
 
+  $("forgot-password")?.addEventListener("click", () => {
+  $("auth-form").classList.add("hidden");
+  $("auth-switch").classList.add("hidden");
+  $("forgot-password").classList.add("hidden");
+  $("recovery-panel").classList.remove("hidden");
+  $("auth-title").textContent = "Reset your password";
+  $("auth-description").textContent = "Enter your email to receive a recovery code.";
+  $("auth-message").textContent = "";
+});
+
+$("send-recovery-code")?.addEventListener("click", async () => {
+  const email = $("recovery-email").value.trim();
+  const message = $("auth-message");
+
+  if (!email) {
+    message.textContent = "Please enter your email.";
+    return;
+  }
+
+  const { error } = await window.chessSupabase.auth.resetPasswordForEmail(email);
+
+  message.textContent = error
+    ? error.message
+    : "Recovery code sent! Check your email.";
+});
+
+$("verify-recovery-code")?.addEventListener("click", async () => {
+  const email = $("recovery-email").value.trim();
+  const token = $("recovery-code").value.trim();
+  const password = $("recovery-new-password").value;
+  const message = $("auth-message");
+
+  if (!email || !/^\d{7}$/.test(token) || password.length < 6) {
+    message.textContent = "Enter your email, 7-digit code and a password of at least 6 characters.";
+    return;
+  }
+
+  const client = window.chessSupabase;
+
+  const { error: verifyError } = await client.auth.verifyOtp({
+    email,
+    token,
+    type: "recovery"
+  });
+
+  if (verifyError) {
+    message.textContent = verifyError.message;
+    return;
+  }
+
+  const { error } = await client.auth.updateUser({ password });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await client.auth.signOut();
+
+  $("recovery-panel").classList.add("hidden");
+  $("auth-form").classList.remove("hidden");
+  $("auth-switch").classList.remove("hidden");
+  $("forgot-password").classList.remove("hidden");
+  $("auth-title").textContent = "Sign in";
+  $("auth-description").textContent = "Your password has been updated. Sign in with your new password.";
+  message.textContent = "Password changed successfully!";
+});
+
   function updateAccountUI(user) {
     const username = user?.user_metadata?.username || user?.email?.split("@")[0] || "Guest player";
 
