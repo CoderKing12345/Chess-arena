@@ -370,3 +370,52 @@ footer a {
   display: block;
   margin: auto;
 }
+/* Authentication improvements */
+.auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 14px;
+}
+
+.auth-links .text-button {
+  padding: 9px 2px;
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 13px;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 75px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 9px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 7px;
+}
+
+.recovery-step {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.recovery-step label {
+  font-size: 12px;
+  font-weight: 700;
+}
