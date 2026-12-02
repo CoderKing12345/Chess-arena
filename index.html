@@ -132,9 +132,10 @@
   <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters">
   <button class="password-toggle" type="button" data-toggle-password="auth-password">Show</button>
 </div><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
-      <p id="auth-message" class="status-message"></p><button id="auth-switch" class="text-button">Create an account</button>
-      <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
-
+      <p id="auth-message" class="status-message"></p><<div class="auth-links">
+  <button id="auth-switch" class="text-button">Create an account</button>
+  <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
+</div>
 <div id="recovery-panel" class="hidden">
   <p class="muted">Enter your email. We'll send you a 7-digit recovery code.</p>
   <input id="recovery-email" type="email" placeholder="Your account email">
