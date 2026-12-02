@@ -334,19 +334,85 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
 $("send-recovery-code")?.addEventListener("click", async () => {
   const email = $("recovery-email").value.trim();
   const message = $("auth-message");
+  const client = window.chessSupabase;
 
   if (!email) {
     message.textContent = "Please enter your email.";
     return;
   }
 
-  const { error } = await window.chessSupabase.auth.resetPasswordForEmail(email);
+  const { error } = await client.auth.resetPasswordForEmail(email);
 
-  message.textContent = error
-    ? error.message
-    : "Recovery code sent! Check your email.";
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  $("recovery-code-step").classList.remove("hidden");
+  $("recovery-password-step").classList.add("hidden");
+  message.textContent = "Recovery code sent! Check your email.";
 });
 
+$("verify-recovery-code")?.addEventListener("click", async () => {
+  const email = $("recovery-email").value.trim();
+  const token = $("recovery-code").value.trim();
+  const message = $("auth-message");
+
+  if (!email || !/^\d{7}$/.test(token)) {
+    message.textContent = "Enter your email and valid 7-digit code.";
+    return;
+  }
+
+  const { error } = await window.chessSupabase.auth.verifyOtp({
+    email,
+    token,
+    type: "recovery"
+  });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  $("recovery-code-step").classList.add("hidden");
+  $("recovery-password-step").classList.remove("hidden");
+  message.textContent = "Code verified! Set your new password.";
+});
+
+$("save-new-password")?.addEventListener("click", async () => {
+  const password = $("recovery-new-password").value;
+  const confirmPassword = $("recovery-confirm-password").value;
+  const message = $("auth-message");
+
+  if (password.length < 6) {
+    message.textContent = "Password must be at least 6 characters.";
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    message.textContent = "Passwords do not match.";
+    return;
+  }
+
+  const { error } = await window.chessSupabase.auth.updateUser({
+    password
+  });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  await window.chessSupabase.auth.signOut();
+
+  $("recovery-panel").classList.add("hidden");
+  $("auth-form").classList.remove("hidden");
+  $("auth-switch").classList.remove("hidden");
+  $("forgot-password").classList.remove("hidden");
+  $("auth-title").textContent = "Sign in";
+  $("auth-description").textContent = "Your password has been updated. Sign in with your new password.";
+  message.textContent = "Password changed successfully!";
+});
 $("verify-recovery-code")?.addEventListener("click", async () => {
   const email = $("recovery-email").value.trim();
   const token = $("recovery-code").value.trim();
