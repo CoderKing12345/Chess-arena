@@ -454,7 +454,18 @@ $("verify-recovery-code")?.addEventListener("click", async () => {
   $("auth-description").textContent = "Your password has been updated. Sign in with your new password.";
   message.textContent = "Password changed successfully!";
 });
+document.querySelectorAll("[data-toggle-password]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const input = document.getElementById(button.dataset.togglePassword);
 
+    if (!input) return;
+
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    button.textContent = showing ? "Show" : "Hide";
+    button.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+  });
+});
   function updateAccountUI(user) {
     const username = user?.user_metadata?.username || user?.email?.split("@")[0] || "Guest player";
 
