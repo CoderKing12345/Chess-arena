@@ -111,7 +111,16 @@
         if (piece) {
           const span = document.createElement("span");
           span.className = `piece ${piece.color === "w" ? "white-piece" : "black-piece"}`;
-          span.textContent = pieces[piece.color][piece.type];
+          const pieceNames = {
+  k: "king",
+  q: "queen",
+  r: "rook",
+  b: "bishop",
+  n: "knight",
+  p: "pawn"
+};
+
+span.innerHTML = `<img src="pieces/${piece.color === "w" ? "white" : "black"}-${pieceNames[piece.type]}.svg" alt="${piece.type}">`;
           square.appendChild(span);
         }
         if (selected === name) square.classList.add("selected");
