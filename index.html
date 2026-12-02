@@ -127,7 +127,11 @@
     <div class="modal-card">
       <button class="modal-close" id="auth-close" aria-label="Close">×</button>
       <p class="eyebrow">WELCOME TO THE ARENA</p><h2 id="auth-title">Sign in</h2><p class="muted" id="auth-description">Sign in to use your player account.</p>
-      <form id="auth-form"><label>Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com"><label>Password</label><input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
+      <form id="auth-form"><label>Email</label><input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com"><label>Password</label>
+<div class="password-field">
+  <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters">
+  <button class="password-toggle" type="button" data-toggle-password="auth-password">Show</button>
+</div><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
       <p id="auth-message" class="status-message"></p><button id="auth-switch" class="text-button">Create an account</button>
       <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
 
