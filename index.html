@@ -180,6 +180,9 @@
   <div id="result-modal" class="modal hidden"><div class="modal-card result-card"><div class="result-icon">♛</div><p class="eyebrow">GAME COMPLETE</p><h2 id="result-title">Game over</h2><p id="result-description" class="muted"></p><button id="result-new-game" class="button button-primary full-width">Play again</button></div></div>
   <div id="toast" class="toast" role="status"></div>
   <script src="supabase-config.js"></script>
+  <script>
+  window.STOCKFISH_ENGINE_PATH = "./stockfish/stockfish-nnue-16-single.js";
+</script>
 <script src="app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish.js"></script>
 </body>

@@ -14,6 +14,97 @@
   let clockRunning = false;
   let gameOver = false;
   let computerBusy = false;
+  let stockfishWorker = null;
+let stockfishReady = false;
+let pendingStockfishFen = null;
+let activeStockfishFen = null;
+function initStockfish() {
+  if (stockfishWorker) return;
+
+  try {
+    stockfishWorker = new Worker(
+      "./stockfish/stockfish-nnue-16-single.js"
+    );
+
+    stockfishWorker.onmessage = (event) => {
+      const line = String(event.data || "");
+
+      if (line === "uciok") {
+        stockfishWorker.postMessage("isready");
+      }
+if (line === "readyok") {
+  stockfishReady = true;
+  setStatus("Stockfish engine ready!");
+
+  if (pendingStockfishFen) {
+    activeStockfishFen = pendingStockfishFen;
+    pendingStockfishFen = null;
+    stockfishWorker.postMessage(`position fen ${activeStockfishFen}`);
+    stockfishWorker.postMessage("go depth 10");
+  }
+}
+function requestStockfishMove() {
+  const fen = game.fen();
+  pendingStockfishFen = fen;
+
+  if (!stockfishReady) {
+    setStatus("Loading chess engine…");
+    return;
+  }
+
+  activeStockfishFen = fen;
+  pendingStockfishFen = null;
+  stockfishWorker.postMessage(`position fen ${fen}`);
+  stockfishWorker.postMessage("go depth 10");
+}
+function requestStockfishMove() {
+  const fen = game.fen();
+  pendingStockfishFen = fen;
+
+  if (!stockfishReady) {
+    setStatus("Loading chess engine…");
+    return;
+  }
+
+  activeStockfishFen = fen;
+  pendingStockfishFen = null;
+
+  stockfishWorker.postMessage(`position fen ${fen}`);
+  stockfishWorker.postMessage("go depth 10");
+}
+  if (line.startsWith("bestmove ")) {
+  const uciMove = line.split(/\s+/)[1];
+
+  if (!uciMove || uciMove === "(none)") {
+    computerBusy = false;
+    return;
+  }
+
+  if (activeStockfishFen !== game.fen()) {
+    computerBusy = false;
+    return;
+  }
+
+  const from = uciMove.slice(0, 2);
+  const to = uciMove.slice(2, 4);
+  const promotion = uciMove[4] || "q";
+
+  computerBusy = false;
+  makeMove(from, to, promotion);
+}
+    };
+
+    stockfishWorker.onerror = (error) => {
+      console.error("Stockfish loading error:", error);
+      setStatus("Stockfish failed to load.");
+    };
+
+    stockfishWorker.postMessage("uci");
+  } catch (error) {
+    console.error("Stockfish error:", error);
+    setStatus("Could not start Stockfish.");
+  }
+}
 
   const pieces = {
     w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
@@ -158,22 +249,48 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
     list.scrollTop = list.scrollHeight;
   }
 
-  function onSquareClick(square) {
-    if (gameOver || computerBusy || (mode === "computer" && game.turn() === "b")) return;
-    const piece = game.get(square);
-    if (selected && legalTargets.includes(square)) {
-      makeMove(selected, square);
-      return;
+ function onSquareClick(square) {
+  if (gameOver || computerBusy || (mode === "computer" && game.turn() === "b")) return;
+
+  const piece = game.get(square);
+
+  if (selected && legalTargets.includes(square)) {
+    const movingPiece = game.get(selected);
+    let promotion = "q";
+
+    if (
+      movingPiece?.type === "p" &&
+      (square[1] === "8" || square[1] === "1")
+    ) {
+      const choice = window.prompt(
+        "Promote to: Queen (Q), Rook (R), Bishop (B), or Knight (N)",
+        "q"
+      );
+
+      if (choice === null) return;
+
+      promotion = choice.trim().toLowerCase()[0];
+
+      if (!["q", "r", "b", "n"].includes(promotion)) {
+        setStatus("Invalid promotion choice. Try again.");
+        return;
+      }
     }
-    if (piece && piece.color === game.turn()) {
-      selected = square;
-      legalTargets = game.moves({ square, verbose: true }).map(move => move.to);
-    } else {
-      selected = null;
-      legalTargets = [];
-    }
-    renderBoard();
+
+    makeMove(selected, square, promotion);
+    return;
   }
+
+  if (piece && piece.color === game.turn()) {
+    selected = square;
+    legalTargets = game.moves({ square, verbose: true }).map(move => move.to);
+  } else {
+    selected = null;
+    legalTargets = [];
+  }
+
+  renderBoard();
+}
 
   function makeMove(from, to, promotion = "q") {
     let move;
@@ -200,23 +317,14 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
     }
   }
 
-  function computerMove() {
-    if (gameOver || mode !== "computer") { computerBusy = false; return; }
-    const moves = game.moves({ verbose: true });
-    if (!moves.length) { computerBusy = false; return; }
-    // A simple legal-move opponent. It prioritizes captures and checks.
-    const ranked = moves.map(move => ({
-      move,
-      score: (move.captured ? ({ p: 1, n: 3, b: 3, r: 5, q: 9 }[move.captured] || 0) : 0)
-        + (move.san.includes("+") ? 2 : 0)
-        + (move.san.includes("#") ? 100 : 0)
-        + Math.random() * 1.5
-    })).sort((a, b) => b.score - a.score);
-    const chosen = ranked[0].move;
+function computerMove() {
+  if (gameOver || mode !== "computer" || game.turn() !== "b") {
     computerBusy = false;
-    makeMove(chosen.from, chosen.to, chosen.promotion || "q");
+    return;
   }
 
+  requestStockfishMove();
+}
   function updatePlayerLabels() {
     if ($("player-name")) $("player-name").textContent = mode === "computer" ? "You" : "White";
     if ($("opponent-name")) $("opponent-name").textContent = mode === "computer" ? "Chess Arena AI" : "Black";
@@ -603,5 +711,6 @@ document.querySelectorAll("[data-toggle-password]").forEach((button) => {
     updatePlayerLabels();
     renderBoard();
     renderMoves();
+     initStockfish();x
   }
 })();
