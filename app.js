@@ -15,96 +15,88 @@
   let gameOver = false;
   let computerBusy = false;
   let stockfishWorker = null;
-let stockfishReady = false;
-let pendingStockfishFen = null;
-let activeStockfishFen = null;
-function initStockfish() {
-  if (stockfishWorker) return;
+  let stockfishReady = false;
+  let pendingStockfishFen = null;
+  let activeStockfishFen = null;
+  let pendingPromotion = null;
 
-  try {
-    stockfishWorker = new Worker(
-      "./stockfish/stockfish-nnue-16-single.js"
-    );
+  function requestStockfishMove() {
+    if (!stockfishWorker || gameOver) return;
+    const fen = game.fen();
+    pendingStockfishFen = fen;
 
-    stockfishWorker.onmessage = (event) => {
-      const line = String(event.data || "");
+    if (!stockfishReady) {
+      setStatus("Loading chess engine…");
+      return;
+    }
 
-      if (line === "uciok") {
-        stockfishWorker.postMessage("isready");
-      }
-if (line === "readyok") {
-  stockfishReady = true;
-  setStatus("Stockfish engine ready!");
-
-  if (pendingStockfishFen) {
-    activeStockfishFen = pendingStockfishFen;
+    activeStockfishFen = fen;
     pendingStockfishFen = null;
-    stockfishWorker.postMessage(`position fen ${activeStockfishFen}`);
+    stockfishWorker.postMessage(`position fen ${fen}`);
     stockfishWorker.postMessage("go depth 10");
   }
-}
-function requestStockfishMove() {
-  const fen = game.fen();
-  pendingStockfishFen = fen;
 
-  if (!stockfishReady) {
-    setStatus("Loading chess engine…");
-    return;
+  function initStockfish() {
+    if (stockfishWorker) return;
+
+    try {
+      stockfishWorker = new Worker("./stockfish/stockfish-nnue-16-single.js");
+
+      stockfishWorker.onmessage = (event) => {
+        const line = String(event.data || "");
+
+        if (line === "uciok") {
+          stockfishWorker.postMessage("isready");
+          return;
+        }
+
+        if (line === "readyok") {
+          stockfishReady = true;
+          setStatus("Stockfish engine ready!");
+
+          if (pendingStockfishFen) {
+            activeStockfishFen = pendingStockfishFen;
+            pendingStockfishFen = null;
+            stockfishWorker.postMessage(`position fen ${activeStockfishFen}`);
+            stockfishWorker.postMessage("go depth 10");
+          }
+          return;
+        }
+
+        if (line.startsWith("bestmove ")) {
+          const uciMove = line.split(/\s+/)[1];
+
+          if (!uciMove || uciMove === "(none)") {
+            computerBusy = false;
+            return;
+          }
+
+          if (activeStockfishFen !== game.fen() || gameOver) {
+            computerBusy = false;
+            return;
+          }
+
+          const from = uciMove.slice(0, 2);
+          const to = uciMove.slice(2, 4);
+          const promotion = uciMove[4] || "q";
+          computerBusy = false;
+          makeMove(from, to, promotion);
+        }
+      };
+
+      stockfishWorker.onerror = (error) => {
+        console.error("Stockfish loading error:", error);
+        stockfishReady = false;
+        computerBusy = false;
+        setStatus("Stockfish failed to load. Check the engine files and refresh.");
+      };
+
+      stockfishWorker.postMessage("uci");
+    } catch (error) {
+      console.error("Stockfish error:", error);
+      setStatus("Could not start Stockfish.");
+    }
   }
-
-  activeStockfishFen = fen;
-  pendingStockfishFen = null;
-  stockfishWorker.postMessage(`position fen ${fen}`);
-  stockfishWorker.postMessage("go depth 10");
-}
-function requestStockfishMove() {
-  const fen = game.fen();
-  pendingStockfishFen = fen;
-
-  if (!stockfishReady) {
-    setStatus("Loading chess engine…");
-    return;
-  }
-
-  activeStockfishFen = fen;
-  pendingStockfishFen = null;
-
-  stockfishWorker.postMessage(`position fen ${fen}`);
-  stockfishWorker.postMessage("go depth 10");
-}
-  if (line.startsWith("bestmove ")) {
-  const uciMove = line.split(/\s+/)[1];
-
-  if (!uciMove || uciMove === "(none)") {
-    computerBusy = false;
-    return;
-  }
-
-  if (activeStockfishFen !== game.fen()) {
-    computerBusy = false;
-    return;
-  }
-
-  const from = uciMove.slice(0, 2);
-  const to = uciMove.slice(2, 4);
-  const promotion = uciMove[4] || "q";
-
-  computerBusy = false;
-  makeMove(from, to, promotion);
-}
-    };
-
-    stockfishWorker.onerror = (error) => {
-      console.error("Stockfish loading error:", error);
-      setStatus("Stockfish failed to load.");
-    };
-
-    stockfishWorker.postMessage("uci");
-  } catch (error) {
-    console.error("Stockfish error:", error);
-    setStatus("Could not start Stockfish.");
-  }
-}
 
   const pieces = {
     w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
@@ -249,35 +241,67 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
     list.scrollTop = list.scrollHeight;
   }
 
+ function openPromotionChooser(from, to) {
+  pendingPromotion = { from, to };
+  const modal = $("promotion-modal");
+  const options = $("promotion-options");
+  if (!modal || !options) {
+    setStatus("Promotion chooser could not load. Please refresh.");
+    pendingPromotion = null;
+    return;
+  }
+
+  options.replaceChildren();
+  const color = game.turn();
+  const choices = [
+    ["q", "Queen", "♕", "♛"],
+    ["r", "Rook", "♖", "♜"],
+    ["b", "Bishop", "♗", "♝"],
+    ["n", "Knight", "♘", "♞"]
+  ];
+
+  choices.forEach(([piece, name, whiteGlyph, blackGlyph]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    button.className = "promotion-choice";
+    const icon = document.createElement("span");
+    icon.className = "promotion-piece-icon";
+    icon.textContent = color === "w" ? whiteGlyph : blackGlyph;
+    const label = document.createElement("span");
+    label.className = "promotion-piece-name";
+    label.textContent = name;
+    button.append(icon, label);
+    button.addEventListener("click", () => {
+      const pending = pendingPromotion;
+      pendingPromotion = null;
+      modal.classList.add("hidden");
+      if (pending) makeMove(pending.from, pending.to, piece);
+    });
+    options.appendChild(button);
+  });
+
+  modal.classList.remove("hidden");
+}
+
  function onSquareClick(square) {
-  if (gameOver || computerBusy || (mode === "computer" && game.turn() === "b")) return;
+  if (gameOver || computerBusy || pendingPromotion || (mode === "computer" && game.turn() === "b")) return;
 
   const piece = game.get(square);
 
   if (selected && legalTargets.includes(square)) {
     const movingPiece = game.get(selected);
-    let promotion = "q";
 
     if (
       movingPiece?.type === "p" &&
       (square[1] === "8" || square[1] === "1")
     ) {
-      const choice = window.prompt(
-        "Promote to: Queen (Q), Rook (R), Bishop (B), or Knight (N)",
-        "q"
-      );
-
-      if (choice === null) return;
-
-      promotion = choice.trim().toLowerCase()[0];
-
-      if (!["q", "r", "b", "n"].includes(promotion)) {
-        setStatus("Invalid promotion choice. Try again.");
-        return;
-      }
+      openPromotionChooser(selected, square);
+      return;
     }
 
-    makeMove(selected, square, promotion);
+    makeMove(selected, square);
     return;
   }
 
@@ -296,6 +320,8 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
     let move;
     try { move = game.move({ from, to, promotion }); } catch (_) { move = null; }
     if (!move) return;
+    pendingPromotion = null;
+    $("promotion-modal")?.classList.add("hidden");
     history.push(move);
     selected = null;
     legalTargets = [];
@@ -691,17 +717,186 @@ document.querySelectorAll("[data-toggle-password]").forEach((button) => {
   });
 
   const lessons = {
-    pieces: ["Know your pieces", "The king moves one square in any direction. The queen moves along ranks, files, and diagonals. Rooks move straight, bishops diagonally, and knights jump in an L-shape. Pawns move forward and capture diagonally."],
-    fork: ["Spot the fork", "A fork is a double attack: one piece threatens two or more targets at once. Knights are especially good at forks. Look for checks that also attack a queen or rook."],
-    center: ["Control the centre", "The four central squares help your pieces reach more of the board. Develop knights and bishops toward useful squares, and avoid moving the same piece repeatedly without a reason."]
+    pieces: {
+      title: "Know your pieces",
+      level: "BEGINNER · LESSON 1 OF 6",
+      intro: "Every chess piece moves in its own way. Learn these six simple rules first.",
+      steps: [
+        ["King", "Moves 1 square in any direction. Keep it safe because losing your king means losing the game."],
+        ["Queen", "Moves any number of squares straight or diagonally. It is your most powerful piece."],
+        ["Rook", "Moves any number of squares up, down, left or right. It does not move diagonally."],
+        ["Bishop", "Moves any number of squares diagonally. Each bishop stays on the same colour of squares."],
+        ["Knight", "Moves in an L-shape: 2 squares one way, then 1 square sideways. It can jump over pieces."],
+        ["Pawn", "Usually moves 1 square forward. From its starting square, it may move 2. It captures 1 square diagonally."]
+      ],
+      example: "Example: If your knight is blocked by other pieces, it can still jump over them. A rook cannot do that.",
+      tip: "Easy memory trick: Rook = straight lines, bishop = diagonals, queen = both, knight = L-shape.",
+      question: "Which piece can jump over other pieces?",
+      choices: ["Bishop", "Knight", "Rook"],
+      answer: 1,
+      explain: "Correct answer: Knight. It is the only chess piece that can jump over other pieces."
+    },
+    special: {
+      title: "Three special rules",
+      level: "BEGINNER · LESSON 2 OF 6",
+      intro: "Most moves are simple, but chess has three special rules. Here is what each one means.",
+      steps: [
+        ["Castling", "Move your king 2 squares toward a rook. That rook moves to the square next to the king. This can help protect your king."],
+        ["When can you castle?", "The king and that rook must not have moved before. The squares between them must be empty. Your king cannot be in check or move through an attacked square."],
+        ["En passant", "If an enemy pawn moves 2 squares and lands beside your pawn, you may capture it as if it moved only 1 square. You must do this immediately on your next move."],
+        ["Pawn promotion", "When a pawn reaches the far end of the board, it changes into a queen, rook, bishop or knight. You choose the piece."]
+      ],
+      example: "Example: A pawn reaches the last row. You can choose a queen to make it powerful, or a knight if that move gives a useful attack.",
+      tip: "Remember: promotion is not automatic to a queen. You get to choose the new piece.",
+      question: "What happens when a pawn reaches the far end of the board?",
+      choices: ["It is removed", "It must promote", "It becomes a king"],
+      answer: 1,
+      explain: "Correct answer: It must promote. Choose a queen, rook, bishop or knight."
+    },
+    opening: {
+      title: "Build a good opening",
+      level: "BEGINNER · LESSON 3 OF 6",
+      intro: "The opening is the first part of a chess game. Your goal is to get your pieces ready and keep your king safe.",
+      steps: [
+        ["1. Fight for the centre", "Try to control the middle squares. Pieces near the centre can reach more parts of the board."],
+        ["2. Develop your pieces", "Bring your knights and bishops out from their starting squares so they can help."],
+        ["3. Keep your king safe", "Castle when it is legal and useful. This often moves your king to a safer place."],
+        ["4. Do not waste moves", "Avoid moving the same piece again and again without a good reason. Try not to bring your queen out too early."]
+      ],
+      example: "A simple plan: move a centre pawn, develop a knight, develop a bishop, then look for a safe chance to castle.",
+      tip: "Before each opening move, ask: Does this help my centre, develop a piece, or protect my king?",
+      question: "Which is a good opening habit?",
+      choices: ["Develop your knights and bishops", "Move the same piece again and again", "Bring your queen out immediately"],
+      answer: 0,
+      explain: "Correct answer: Develop your knights and bishops. They help control useful squares and prepare you to castle."
+    },
+    fork: {
+      title: "Find a fork",
+      level: "TACTICS · LESSON 4 OF 6",
+      intro: "A fork is one move that attacks two or more enemy pieces at the same time.",
+      steps: [
+        ["1. Look for targets", "Check whether two enemy pieces are close enough for one of your pieces to attack both."],
+        ["2. Find a checking move", "A fork that gives check can be especially strong. Your opponent must answer the check first."],
+        ["3. Win a piece", "Your opponent may save one target, but the other target might be left undefended."]
+      ],
+      example: "Imagine your knight moves to a square where it attacks the enemy king and queen. The king must get out of check, so you may win the queen next.",
+      tip: "Before moving, ask: Can this piece attack two enemy targets at once?",
+      question: "What is a fork?",
+      choices: ["One move that attacks two or more targets", "A move that protects your king", "A move that swaps two pieces"],
+      answer: 0,
+      explain: "Correct answer: One move that attacks two or more targets. Your opponent may not be able to save them both."
+    },
+    center: {
+      title: "Control the centre",
+      level: "STRATEGY · LESSON 5 OF 6",
+      intro: "The centre is the middle of the chessboard. Controlling it gives your pieces more space and more choices.",
+      steps: [
+        ["1. Know the centre", "The four middle squares are important: e4, d4, e5 and d5."],
+        ["2. Use pawns and pieces", "Pawns can occupy or control central squares. Knights and bishops can help control them too."],
+        ["3. Keep your pieces active", "A piece near the centre can often move to either side of the board more quickly."]
+      ],
+      example: "A knight near the centre can usually reach more squares than a knight stuck in a corner.",
+      tip: "Do not move a pawn just because it points toward the centre. First check that the move is safe.",
+      question: "Why is controlling the centre useful?",
+      choices: ["It makes the board smaller", "It gives pieces more influence and choices", "It stops the opponent from castling"],
+      answer: 1,
+      explain: "Correct answer: It gives pieces more influence and choices. Your pieces can reach more areas of the board."
+    },
+    safety: {
+      title: "Keep your king safe",
+      level: "STRATEGY · LESSON 6 OF 6",
+      intro: "Your king is the most important piece. You must protect it while looking for threats from your opponent.",
+      steps: [
+        ["1. Castle when you can", "Castling often moves your king away from the centre and brings a rook into the game."],
+        ["2. Watch open lines", "Rooks and queens can attack along open rows and columns. Bishops attack along diagonals."],
+        ["3. Notice threats", "Look for enemy pieces aiming at your king. Do not ignore checks or pieces that could give check next."],
+        ["4. Think before moving", "Ask what your opponent could do after your move. Make sure you are not leaving your king or a valuable piece in danger."]
+      ],
+      example: "Before you move your queen, check whether your opponent could use that turn to give your king check.",
+      tip: "A useful habit: after your opponent moves, pause and ask, 'What are they attacking?'",
+      question: "What is a common way to improve king safety in the opening?",
+      choices: ["Castle when it is legal and useful", "Move the king toward the centre", "Ignore checks"],
+      answer: 0,
+      explain: "Correct answer: Castle when it is legal and useful. It often puts your king in a safer position."
+    }
   };
-  document.querySelectorAll("[data-lesson]").forEach(button => button.addEventListener("click", () => {
-    const lesson = lessons[button.dataset.lesson];
-    if (!lesson) return;
-    $("lesson-detail").innerHTML = `<p class="eyebrow">CHESS LESSON</p><h2></h2><p></p>`;
-    $("lesson-detail").querySelector("h2").textContent = lesson[0];
-    $("lesson-detail").querySelector("p:last-child").textContent = lesson[1];
-  }));
+
+  document.querySelectorAll("[data-lesson]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const lesson = lessons[button.dataset.lesson];
+      const panel = $("lesson-detail");
+      if (!lesson || !panel) return;
+
+      panel.replaceChildren();
+      const eyebrow = document.createElement("p");
+      eyebrow.className = "eyebrow";
+      eyebrow.textContent = lesson.level;
+      const heading = document.createElement("h2");
+      heading.textContent = lesson.title;
+      const intro = document.createElement("p");
+      intro.className = "lesson-intro";
+      intro.textContent = lesson.intro;
+
+      const stepsTitle = document.createElement("h3");
+      stepsTitle.className = "lesson-section-title";
+      stepsTitle.textContent = "Learn it step by step";
+      const stepsList = document.createElement("div");
+      stepsList.className = "lesson-steps";
+      lesson.steps.forEach(([title, description], index) => {
+        const step = document.createElement("article");
+        step.className = "lesson-step";
+        const stepNumber = document.createElement("span");
+        stepNumber.className = "lesson-step-number";
+        stepNumber.textContent = String(index + 1);
+        const content = document.createElement("div");
+        const stepTitle = document.createElement("h4");
+        stepTitle.textContent = title;
+        const stepText = document.createElement("p");
+        stepText.textContent = description;
+        content.append(stepTitle, stepText);
+        step.append(stepNumber, content);
+        stepsList.appendChild(step);
+      });
+
+      const example = document.createElement("p");
+      example.className = "lesson-example";
+      example.textContent = `Example: ${lesson.example}`;
+      const tip = document.createElement("p");
+      tip.className = "lesson-tip";
+      tip.textContent = `Remember: ${lesson.tip}`;
+
+      const quizTitle = document.createElement("h3");
+      quizTitle.className = "lesson-question";
+      quizTitle.textContent = `Quick check: ${lesson.question}`;
+      const choices = document.createElement("div");
+      choices.className = "lesson-choices";
+      const feedback = document.createElement("p");
+      feedback.className = "lesson-feedback";
+      feedback.setAttribute("aria-live", "polite");
+
+      lesson.choices.forEach((choice, index) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "tool-button lesson-choice";
+        option.textContent = choice;
+        option.addEventListener("click", () => {
+          const correct = index === lesson.answer;
+          feedback.textContent = correct
+            ? `✓ Correct! ${lesson.explain}`
+            : `Not quite. Hint: ${lesson.tip}`;
+          feedback.classList.toggle("correct", correct);
+          feedback.classList.toggle("incorrect", !correct);
+          if (correct) {
+            choices.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+          }
+        });
+        choices.appendChild(option);
+      });
+
+      panel.append(eyebrow, heading, intro, stepsTitle, stepsList, example, tip, quizTitle, choices, feedback);
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
 
   if (typeof Chess === "undefined") {
     setStatus("Chess library failed to load. Check your internet connection and refresh.");
@@ -711,6 +906,6 @@ document.querySelectorAll("[data-toggle-password]").forEach((button) => {
     updatePlayerLabels();
     renderBoard();
     renderMoves();
-     initStockfish();x
+    initStockfish();
   }
 })();
