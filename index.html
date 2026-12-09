@@ -21,6 +21,7 @@
         <button class="nav-item active" data-view="play">Play</button>
         <button class="nav-item" data-view="learn">Learn</button>
         <button class="nav-item" data-view="profile">Profile</button>
+        <button class="nav-item" data-view="settings">Settings</button>
       </nav>
       <div class="account-area">
         <span id="account-label" class="account-label">Guest player</span>
@@ -85,6 +86,8 @@
               <div class="panel-heading"><div><p class="eyebrow">LIVE GAME</p><h2>Move history</h2></div><span class="move-count" id="move-count">0 moves</span></div>
               <div id="move-list" class="move-list"><div class="empty-moves">Your moves will appear here.</div></div>
               <div class="game-actions"><button id="offer-draw" class="tool-button">Offer draw</button><button id="copy-pgn" class="tool-button">Copy PGN</button></div>
+              <div class="review-launch"><button id="review-game" class="button button-outline full-width">♟ Review this game</button><p class="tiny muted">Stockfish checks each position and grades your moves.</p></div>
+              <section id="review-panel" class="review-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STOCKFISH ANALYSIS</p><h2>Game review</h2></div><span id="review-progress" class="tiny muted">Ready</span></div><div id="review-summary" class="review-summary">Finish a game or review the moves played so far.</div><div id="review-results" class="review-results"></div></section>
             </section>
           </aside>
         </div>
@@ -104,6 +107,29 @@
           <article class="learn-card panel"><div class="learn-art">♖</div><p class="eyebrow">STRATEGY</p><h2>Control the centre</h2><p>Central squares give your pieces more room and influence.</p><button class="text-button" data-lesson="center">Explore lesson →</button></article>
         </div>
         <div id="lesson-detail" class="panel lesson-detail"><p class="eyebrow">QUICK TIP</p><h2>Small improvements add up.</h2><p>Develop your knights and bishops, keep your king safe, and think about what your opponent is threatening before every move.</p></div>
+      </section>
+
+      <section id="settings-view" class="view">
+        <div class="page-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Game <span>settings.</span></h1><p class="muted">Customize your board and playing experience. Changes save automatically on this device.</p></div></div>
+        <div class="settings-layout">
+          <section class="panel settings-card"><p class="eyebrow">BOARD APPEARANCE</p><h2>Board theme</h2><p class="muted settings-help">Choose the colours used on the chessboard.</p>
+            <div class="theme-grid">
+              <button class="theme-option" data-theme="classic" aria-pressed="false"><span class="theme-preview classic-preview"><i></i><i></i><i></i><i></i></span><strong>Classic</strong><small>Black &amp; white</small></button>
+              <button class="theme-option" data-theme="wood" aria-pressed="false"><span class="theme-preview wood-preview"><i></i><i></i><i></i><i></i></span><strong>Wood</strong><small>Current warm style</small></button>
+              <button class="theme-option" data-theme="green" aria-pressed="false"><span class="theme-preview green-preview"><i></i><i></i><i></i><i></i></span><strong>Green</strong><small>Traditional</small></button>
+              <button class="theme-option" data-theme="blue" aria-pressed="false"><span class="theme-preview blue-preview"><i></i><i></i><i></i><i></i></span><strong>Blue</strong><small>Cool tones</small></button>
+              <button class="theme-option" data-theme="purple" aria-pressed="false"><span class="theme-preview purple-preview"><i></i><i></i><i></i><i></i></span><strong>Purple</strong><small>Violet tones</small></button>
+            </div>
+          </section>
+          <section class="panel settings-card"><p class="eyebrow">PLAYING EXPERIENCE</p><h2>Game preferences</h2>
+            <label class="preference-row"><span><strong>Show legal moves</strong><small>Display available squares when selecting a piece.</small></span><input id="setting-legal" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Show last move</strong><small>Highlight the previous move on the board.</small></span><input id="setting-lastmove" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Board coordinates</strong><small>Show file and rank labels around the board.</small></span><input id="setting-coordinates" type="checkbox" checked></label>
+            <label class="preference-row"><span><strong>Confirm before resigning</strong><small>Prevent accidental resignations.</small></span><input id="setting-confirm-resign" type="checkbox" checked></label>
+            <div class="setting-actions"><button id="reset-settings" class="button button-outline">Restore defaults</button><span id="settings-saved" class="tiny muted" aria-live="polite">Settings saved automatically</span></div>
+          </section>
+          <section class="panel settings-card"><p class="eyebrow">ACCESSIBILITY</p><h2>Display</h2><label class="preference-row"><span><strong>Reduce animations</strong><small>Use simpler transitions throughout the site.</small></span><input id="setting-reduced-motion" type="checkbox"></label><p class="tiny muted">Your preferences are stored locally in this browser. They do not change other players’ settings.</p></section>
+        </div>
       </section>
 
       <section id="profile-view" class="view">
@@ -132,7 +158,7 @@
   <input id="auth-password" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters">
   <button class="password-toggle" type="button" data-toggle-password="auth-password">Show</button>
 </div><label id="username-label" class="hidden">Username</label><input id="auth-username" class="hidden" maxlength="20" placeholder="Choose a username"><button id="auth-submit" class="button button-primary full-width" type="submit">Sign in</button></form>
-      <p id="auth-message" class="status-message"></p><<div class="auth-links">
+      <p id="auth-message" class="status-message"></p><div class="auth-links">
   <button id="auth-switch" class="text-button">Create an account</button>
   <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
 </div>

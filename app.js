@@ -19,6 +19,37 @@
   let pendingStockfishFen = null;
   let activeStockfishFen = null;
   let pendingPromotion = null;
+  let reviewWorker = null;
+  let reviewQueue = [];
+  let reviewRows = [];
+  let reviewCurrent = null;
+  const defaultSettings = { theme: "classic", legal: true, lastMove: true, coordinates: true, confirmResign: true, reducedMotion: false };
+  let preferences = loadPreferences();
+
+  function loadPreferences() {
+    try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem("chessArenaSettings") || "{}") }; }
+    catch (_) { return { ...defaultSettings }; }
+  }
+  function savePreferences() {
+    localStorage.setItem("chessArenaSettings", JSON.stringify(preferences));
+    applyPreferences();
+    if ($("settings-saved")) { $("settings-saved").textContent = "Saved"; window.setTimeout(() => { if ($("settings-saved")) $("settings-saved").textContent = "Settings saved automatically"; }, 1400); }
+  }
+  function applyPreferences() {
+    document.body.dataset.boardTheme = preferences.theme;
+    document.body.classList.toggle("reduce-motion", !!preferences.reducedMotion);
+    document.querySelectorAll(".theme-option").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.theme === preferences.theme)));
+    const controls = { legal: "setting-legal", lastMove: "setting-lastmove", coordinates: "setting-coordinates", confirmResign: "setting-confirm-resign", reducedMotion: "setting-reduced-motion" };
+    Object.entries(controls).forEach(([key,id]) => { if ($(id)) $(id).checked = !!preferences[key]; });
+    renderBoard();
+  }
+  function initSettings() {
+    document.querySelectorAll(".theme-option").forEach(button => button.addEventListener("click", () => { preferences.theme = button.dataset.theme; savePreferences(); }));
+    const controls = { legal: "setting-legal", lastMove: "setting-lastmove", coordinates: "setting-coordinates", confirmResign: "setting-confirm-resign", reducedMotion: "setting-reduced-motion" };
+    Object.entries(controls).forEach(([key,id]) => $(id)?.addEventListener("change", event => { preferences[key] = event.target.checked; savePreferences(); }));
+    $("reset-settings")?.addEventListener("click", () => { preferences = { ...defaultSettings }; savePreferences(); });
+    applyPreferences();
+  }
 
   function requestStockfishMove() {
     if (!stockfishWorker || gameOver) return;
@@ -179,6 +210,7 @@
     if (!board) return;
     board.innerHTML = "";
     const position = game.board();
+    const lastMove = preferences.lastMove ? game.history({ verbose: true }).slice(-1)[0] : null;
     for (let displayRow = 0; displayRow < 8; displayRow++) {
       for (let displayCol = 0; displayCol < 8; displayCol++) {
         const row = flipped ? 7 - displayRow : displayRow;
@@ -208,7 +240,13 @@ span.innerHTML = `<img src="https://raw.githubusercontent.com/lichess-org/lila/m
           square.appendChild(span);
         }
         if (selected === name) square.classList.add("selected");
-        if (legalTargets.includes(name)) square.classList.add("legal-target");
+        if (preferences.legal && legalTargets.includes(name)) square.classList.add("legal-target");
+        if (lastMove && (lastMove.from === name || lastMove.to === name)) square.classList.add("last-move");
+        if (preferences.coordinates && ((displayCol === 0) || (displayRow === 7))) {
+          const coord = document.createElement("span"); coord.className = "coord";
+          coord.textContent = displayRow === 7 ? (flipped ? "hgfedcba"[displayCol] : "abcdefgh"[displayCol]) : (displayCol === 0 ? String(flipped ? displayRow + 1 : 8 - displayRow) : "");
+          square.appendChild(coord);
+        }
         if (game.in_check() && piece?.type === "k" && piece.color === game.turn()) square.classList.add("in-check");
         square.addEventListener("click", () => onSquareClick(name));
         board.appendChild(square);
@@ -381,6 +419,64 @@ function computerMove() {
     $("result-modal")?.classList.remove("hidden");
   }
 
+  function reviewGame() {
+    const sans = game.history();
+    if (!sans.length) { $("review-panel")?.classList.remove("hidden"); $("review-summary").textContent = "Play at least one move before requesting a review."; return; }
+    $("review-panel")?.classList.remove("hidden");
+    $("review-results").replaceChildren();
+    $("review-summary").textContent = "Stockfish is analysing each position. This can take a little while.";
+    $("review-progress").textContent = `0 / ${sans.length}`;
+    try {
+      if (reviewWorker) reviewWorker.terminate();
+      reviewWorker = new Worker("./stockfish/stockfish-nnue-16-single.js");
+    } catch (error) { $("review-summary").textContent = "Could not start Stockfish. Check that the engine files are available."; return; }
+    const replay = new Chess();
+    reviewQueue = []; reviewRows = [];
+    const verbose = game.history({ verbose: true });
+    sans.forEach((san, index) => { replay.move(san); reviewQueue.push({ fen: replay.fen(), san, move: verbose[index], index }); });
+    reviewCurrent = null;
+    reviewWorker.onmessage = event => {
+      const line = String(event.data || "");
+      if (line === "uciok") { reviewWorker.postMessage("isready"); return; }
+      if (line === "readyok") { analyseNextReviewPosition(); return; }
+      if (line.startsWith("info ") && /\bdepth 12\b/.test(line)) {
+        const cp = line.match(/\bscore cp (-?\d+)/); const mate = line.match(/\bscore mate (-?\d+)/);
+        if (cp) reviewCurrent.eval = Number(cp[1]) / 100;
+        if (mate) reviewCurrent.eval = Number(mate[1]) > 0 ? 10 : -10;
+      }
+      if (line.startsWith("bestmove ") && reviewCurrent) {
+        const item = reviewCurrent.item;
+        const whiteEval = (item.fen.split(" ")[1] === "w" ? 1 : -1) * (reviewCurrent.eval ?? 0);
+        const previous = reviewRows.length ? reviewRows[reviewRows.length - 1].whiteEval : 0;
+        const moverLoss = item.move.color === "w" ? previous - whiteEval : whiteEval - previous;
+        const loss = Math.max(0, moverLoss) * 100;
+        const grade = loss <= 12 ? "Excellent" : loss <= 35 ? "Good" : loss <= 75 ? "Inaccuracy" : loss <= 150 ? "Mistake" : "Blunder";
+        reviewRows.push({ san: item.san, color: item.move.color, whiteEval, grade, loss: Math.round(loss) });
+        const row = document.createElement("div"); row.className = "review-move";
+        const number = document.createElement("span"); number.textContent = `${Math.floor(item.index / 2) + 1}${item.move.color === "w" ? "." : "..."}`;
+        const san = document.createElement("strong"); san.textContent = item.san;
+        const result = document.createElement("span"); result.className = `review-grade grade-${grade.toLowerCase()}`; result.textContent = `${grade} · ${loss} cp`;
+        row.append(number, san, result); $("review-results").appendChild(row);
+        $("review-progress").textContent = `${reviewRows.length} / ${sans.length}`;
+        reviewCurrent = null; analyseNextReviewPosition();
+      }
+    };
+    reviewWorker.onerror = () => { $("review-summary").textContent = "Stockfish could not complete the analysis. Please check the engine files and try again."; };
+    reviewWorker.postMessage("uci");
+  }
+  function analyseNextReviewPosition() {
+    if (!reviewQueue.length) {
+      const counts = { Excellent: 0, Good: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 };
+      reviewRows.forEach(row => counts[row.grade]++);
+      $("review-summary").textContent = `Analysis complete · ${counts.Excellent} excellent, ${counts.Good} good, ${counts.Inaccuracy} inaccuracies, ${counts.Mistake} mistakes, ${counts.Blunder} blunders. Scores are approximate engine-based estimates.`;
+      $("review-progress").textContent = "Complete";
+      reviewWorker?.terminate(); reviewWorker = null; return;
+    }
+    reviewCurrent = { item: reviewQueue.shift(), eval: 0 };
+    reviewWorker.postMessage(`position fen ${reviewCurrent.item.fen}`);
+    reviewWorker.postMessage("go depth 12");
+  }
+
   function newGame() {
     game.reset();
     history = [];
@@ -419,6 +515,7 @@ function computerMove() {
     document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.view === view));
   }
 
+  initSettings();
   document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
   document.querySelectorAll(".mode-card").forEach(button => button.addEventListener("click", () => changeMode(button.dataset.mode)));
   $("flip-board")?.addEventListener("click", () => { flipped = !flipped; renderBoard(); });
@@ -439,8 +536,10 @@ function computerMove() {
   });
   $("resign")?.addEventListener("click", () => {
     if (gameOver) return;
+    if (preferences.confirmResign && !window.confirm("Are you sure you want to resign this game?")) return;
     finishGame("You resigned. Black wins.", "b");
   });
+  $("review-game")?.addEventListener("click", reviewGame);
   $("offer-draw")?.addEventListener("click", () => setStatus("Draw offer noted. In a local game, agree with the other player."));
   $("copy-pgn")?.addEventListener("click", async () => {
     try {
@@ -538,47 +637,6 @@ $("save-new-password")?.addEventListener("click", async () => {
   }
 
   await window.chessSupabase.auth.signOut();
-
-  $("recovery-panel").classList.add("hidden");
-  $("auth-form").classList.remove("hidden");
-  $("auth-switch").classList.remove("hidden");
-  $("forgot-password").classList.remove("hidden");
-  $("auth-title").textContent = "Sign in";
-  $("auth-description").textContent = "Your password has been updated. Sign in with your new password.";
-  message.textContent = "Password changed successfully!";
-});
-$("verify-recovery-code")?.addEventListener("click", async () => {
-  const email = $("recovery-email").value.trim();
-  const token = $("recovery-code").value.trim();
-  const password = $("recovery-new-password").value;
-  const message = $("auth-message");
-
-  if (!email || !/^\d{7}$/.test(token) || password.length < 6) {
-    message.textContent = "Enter your email, 7-digit code and a password of at least 6 characters.";
-    return;
-  }
-
-  const client = window.chessSupabase;
-
-  const { error: verifyError } = await client.auth.verifyOtp({
-    email,
-    token,
-    type: "recovery"
-  });
-
-  if (verifyError) {
-    message.textContent = verifyError.message;
-    return;
-  }
-
-  const { error } = await client.auth.updateUser({ password });
-
-  if (error) {
-    message.textContent = error.message;
-    return;
-  }
-
-  await client.auth.signOut();
 
   $("recovery-panel").classList.add("hidden");
   $("auth-form").classList.remove("hidden");
